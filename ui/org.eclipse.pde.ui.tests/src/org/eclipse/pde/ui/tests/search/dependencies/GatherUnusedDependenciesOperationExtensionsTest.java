@@ -37,7 +37,8 @@ import org.junit.rules.TestRule;
  * Tests that a dependency whose types are only referenced from the extensions
  * of a plugin.xml or fragment.xml is not reported as unused, as far as the
  * schema of the extension point declares the referencing attributes to be of
- * the kind java.
+ * the kind java or, for an extension point without schema, as far as the
+ * referencing values resolve to a type.
  */
 public class GatherUnusedDependenciesOperationExtensionsTest {
 
@@ -123,19 +124,48 @@ public class GatherUnusedDependenciesOperationExtensionsTest {
 	}
 
 	@Test
-	public void testDependencyOnlyReferencedByTypeOfExtensionPointWithoutSchemaIsFlaggedAsUnused() throws Exception {
+	public void testDependencyOnlyReferencedByTypeOfExtensionPointWithoutSchemaIsNotFlaggedAsUnused()
+			throws Exception {
 		String bundleProvider = "provider.noschema";
 		String packageProvider = createProviderBundle(bundleProvider);
-		IProject projectConsumer = createJavaPluginProject("consumer.noschema", null, true);
-		addRequiredBundle(projectConsumer, bundleProvider);
-		createExtensionFile(projectConsumer, "plugin", "plugin.xml", "consumer.noschema", false, """
+		IProject projectConsumer = createConsumerBundleWithoutSchema("consumer.noschema", bundleProvider, """
 				<client class="%s.Sample"/>
 				""".formatted(packageProvider));
 
 		buildProjects();
 		List<String> unusedPlugins = gatherUnusedDependencies(projectConsumer);
-		assertTrue("Dependency must be flagged as unused although a value names a type, because without a schema "
-				+ "there is no declaration of which attributes hold a type", unusedPlugins.contains(bundleProvider));
+		assertFalse("Dependency providing a type named by a value of an extension point without schema must not be "
+				+ "flagged as unused, as the value resolves to that type", unusedPlugins.contains(bundleProvider));
+	}
+
+	@Test
+	public void testDependencyOnlyReferencedByElementTextOfExtensionPointWithoutSchemaIsNotFlaggedAsUnused()
+			throws Exception {
+		String bundleProvider = "provider.noschematext";
+		String packageProvider = createProviderBundle(bundleProvider);
+		IProject projectConsumer = createConsumerBundleWithoutSchema("consumer.noschematext", bundleProvider, """
+				<client>%s.Sample$Nested</client>
+				""".formatted(packageProvider));
+
+		buildProjects();
+		List<String> unusedPlugins = gatherUnusedDependencies(projectConsumer);
+		assertFalse("Dependency providing a type named by an element text of an extension point without schema must "
+				+ "not be flagged as unused", unusedPlugins.contains(bundleProvider));
+	}
+
+	@Test
+	public void testDependencyOnlyReferencedByValueNamingNoTypeOfExtensionPointWithoutSchemaIsFlaggedAsUnused()
+			throws Exception {
+		String bundleProvider = "provider.noschemaid";
+		String packageProvider = createProviderBundle(bundleProvider);
+		IProject projectConsumer = createConsumerBundleWithoutSchema("consumer.noschemaid", bundleProvider, """
+				<client id="%s.someIdentifier" class="%s.Missing"/>
+				""".formatted(packageProvider, packageProvider));
+
+		buildProjects();
+		List<String> unusedPlugins = gatherUnusedDependencies(projectConsumer);
+		assertTrue("Dependency must be flagged as unused if the values of an extension point without schema only "
+				+ "have the shape of a type name but resolve to no type", unusedPlugins.contains(bundleProvider));
 	}
 
 	@Test
@@ -256,6 +286,18 @@ public class GatherUnusedDependenciesOperationExtensionsTest {
 		IProject project = createJavaPluginProject(symbolicName, null, true);
 		addRequiredBundle(project, providerSymbolicName);
 		createExtensionFile(project, "plugin", "plugin.xml", symbolicName, true, extensionContent);
+		return project;
+	}
+
+	/**
+	 * Creates a plug-in project like {@link #createConsumerBundle}, but without a
+	 * schema for its extension point.
+	 */
+	private static IProject createConsumerBundleWithoutSchema(String symbolicName, String providerSymbolicName,
+			String extensionContent) throws Exception {
+		IProject project = createJavaPluginProject(symbolicName, null, true);
+		addRequiredBundle(project, providerSymbolicName);
+		createExtensionFile(project, "plugin", "plugin.xml", symbolicName, false, extensionContent);
 		return project;
 	}
 
