@@ -11,7 +11,9 @@
  * Contributors:
  *     IBM Corporation - initial API and implementation
  *******************************************************************************/
-package org.eclipse.pde.ds.internal.annotations;
+package org.eclipse.pde.internal.ds.ui.annotations;
+
+import org.eclipse.pde.ds.internal.annotations.Activator;
 
 public interface IDSAnnotationHelpContextIds {
 

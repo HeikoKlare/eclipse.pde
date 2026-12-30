@@ -11,7 +11,7 @@
  * Contributors:
  *     IBM Corporation - initial API and implementation
  *******************************************************************************/
-package org.eclipse.pde.ds.internal.annotations;
+package org.eclipse.pde.internal.ds.ui.annotations;
 
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IProject;
@@ -22,6 +22,8 @@ import org.eclipse.core.runtime.preferences.DefaultScope;
 import org.eclipse.core.runtime.preferences.IPreferencesService;
 import org.eclipse.core.runtime.preferences.IScopeContext;
 import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.pde.ds.internal.annotations.Activator;
+import org.eclipse.pde.ds.internal.annotations.DSAnnotationVersion;
 import org.eclipse.ui.IMarkerResolution;
 import org.eclipse.ui.IMarkerResolutionGenerator2;
 
@@ -36,7 +38,7 @@ public class DSAnnotationMarkerResolutionGenerator implements IMarkerResolutionG
 				return false;
 			}
 			String message = (String) marker.getAttribute(IMarker.MESSAGE);
-			if (!Messages.AnnotationProcessor_invalidLifecycleMethod_noMethod.equals(message)) {
+			if (!org.eclipse.pde.ds.internal.annotations.Messages.AnnotationProcessor_invalidLifecycleMethod_noMethod.equals(message)) {
 				return false;
 			}
 			IProject project = marker.getResource().getProject();

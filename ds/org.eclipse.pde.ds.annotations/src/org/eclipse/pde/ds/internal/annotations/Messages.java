@@ -159,18 +159,6 @@ public class Messages extends NLS {
 
 	public static String AnnotationVisitor_invalidServiceFactory_noServices;
 
-	public static String BuildPathMarkerResolutionGenerator_additionalBundleResolution_description;
-
-	public static String BuildPathMarkerResolutionGenerator_additionalBundleResolution_label;
-
-	public static String BuildPathMarkerResolutionGenerator_extraLibraryResolution_description;
-
-	public static String BuildPathMarkerResolutionGenerator_extraLibraryResolution_label;
-
-	public static String BuildPathMarkerResolutionGenerator_packageImportResolution_description;
-
-	public static String BuildPathMarkerResolutionGenerator_packageImportResolution_label;
-
 	public static String ComponentMoveParticipant_name;
 
 	public static String ComponentRefactoringHelper_checkConditionsTaskLabel;
@@ -181,10 +169,6 @@ public class Messages extends NLS {
 
 	public static String ComponentRenameParticipant_name;
 
-	public static String DSAnnotationPublicModifierMarkerResolutionGenerator_description;
-
-	public static String DSAnnotationPublicModifierMarkerResolutionGenerator_label;
-
 	public static String DSAnnotationCompilationParticipant_buildpathProblemMarker_location;
 
 	public static String DSAnnotationCompilationParticipant_buildpathProblemMarker_message;
@@ -193,37 +177,7 @@ public class Messages extends NLS {
 
 	public static String DSAnnotationPreferenceListener_taskName;
 
-	public static String DSAnnotationPropertyPage_classpathCheckbox_text;
-
-	public static String DSAnnotationPropertyPage_enableCheckbox_text;
-
-	public static String DSAnnotationPropertyPage_errorLevelError;
-
-	public static String DSAnnotationPropertyPage_errorLevelLabel_text;
-
-	public static String DSAnnotationPropertyPage_errorLevelIgnore;
-
-	public static String DSAnnotationPropertyPage_errorLevelWarning;
-
-	public static String DSAnnotationPropertyPage_errorMessage_path;
-
-	public static String DSAnnotationPropertyPage_missingUnbindMethodLevelLabel_text;
-
-	public static String DSAnnotationPropertyPage_pathLabel_text;
-
-	public static String DSAnnotationPropertyPage_projectCheckbox_text;
-
-	public static String DSAnnotationPropertyPage_workspaceLink_text;
-
-	public static String DSAnnotationPropertyPage_enableBAPLGenerationLabel_text;
-
-	public static String DSAnnotationPropertyPage_specVersionLabel_text;
-
 	public static String ProjectClasspathPreferenceChangeListener_jobName;
-
-	public static String UpgradeDSAnnotationsResolution_description;
-
-	public static String UpgradeDSAnnotationsResolution_label;
 
 	static {
 		// initialize resource bundle
