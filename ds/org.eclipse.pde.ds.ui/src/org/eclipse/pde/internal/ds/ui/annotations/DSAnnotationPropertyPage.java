@@ -12,7 +12,7 @@
  *     Ecliptical Software Inc. - initial API and implementation
  *     Dirk Fauth <dirk.fauth@googlemail.com> - Bug 490062
  *******************************************************************************/
-package org.eclipse.pde.ds.internal.annotations;
+package org.eclipse.pde.internal.ds.ui.annotations;
 
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +22,7 @@ import org.eclipse.core.resources.ProjectScope;
 import org.eclipse.core.runtime.IAdaptable;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.IScopeContext;
 import org.eclipse.core.runtime.preferences.InstanceScope;
@@ -39,6 +40,11 @@ import org.eclipse.jface.viewers.LabelProvider;
 import org.eclipse.jface.viewers.SelectionChangedEvent;
 import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.window.Window;
+import org.eclipse.osgi.util.NLS;
+import org.eclipse.pde.ds.internal.annotations.Activator;
+import org.eclipse.pde.ds.internal.annotations.DSAnnotationPreferenceListener;
+import org.eclipse.pde.ds.internal.annotations.DSAnnotationVersion;
+import org.eclipse.pde.ds.internal.annotations.ValidationErrorLevel;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
@@ -51,6 +57,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Link;
+import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferencePage;
@@ -254,8 +261,8 @@ public class DSAnnotationPropertyPage extends PropertyPage implements IWorkbench
 			public void selectionChanged(SelectionChangedEvent event) {
 				DSAnnotationVersion version = (DSAnnotationVersion) event.getStructuredSelection().getFirstElement();
 				if (version == DSAnnotationVersion.V1_5) {
-					setMessage("Specification version " + version.getSpecificationVersion()
-							+ " is currently not fully supported.", DialogPage.WARNING);
+					setMessage(NLS.bind(Messages.DSAnnotationPropertyPage_specVersionNotFullySupported,
+							version.getSpecificationVersion()), DialogPage.WARNING);
 				} else {
 					setMessage(null);
 				}
@@ -268,7 +275,7 @@ public class DSAnnotationPropertyPage extends PropertyPage implements IWorkbench
 				if (element instanceof DSAnnotationVersion version) {
 					return version.getSpecificationVersion();
 				}
-				return "";
+				return ""; //$NON-NLS-1$
 			}
 		});
 
@@ -497,6 +504,23 @@ public class DSAnnotationPropertyPage extends PropertyPage implements IWorkbench
 			return false;
 		}
 
+		if (!isProjectPreferencePage()) {
+			showRebuildProgress();
+		}
 		return true;
+	}
+
+	private void showRebuildProgress() {
+		Job[] rebuildJobs = Job.getJobManager().find(DSAnnotationPreferenceListener.REBUILD_JOB_FAMILY);
+		if (rebuildJobs.length == 0) {
+			return;
+		}
+		Shell shell = getShell();
+		// Deferred, as showing the progress blocks and is only needed if the dialog stays open
+		shell.getDisplay().asyncExec(() -> {
+			if (!shell.isDisposed()) {
+				PlatformUI.getWorkbench().getProgressService().showInDialog(shell, rebuildJobs[0]);
+			}
+		});
 	}
 }

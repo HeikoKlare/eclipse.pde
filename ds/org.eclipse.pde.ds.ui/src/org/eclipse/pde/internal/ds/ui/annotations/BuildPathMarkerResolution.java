@@ -11,7 +11,7 @@
  * Contributors:
  *     Ecliptical Software Inc. - initial API and implementation
  *******************************************************************************/
-package org.eclipse.pde.ds.internal.annotations;
+package org.eclipse.pde.internal.ds.ui.annotations;
 
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.pde.internal.ui.util.ModelModification;
@@ -19,7 +19,6 @@ import org.eclipse.pde.internal.ui.util.PDEModelUtility;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.ui.IMarkerResolution2;
 
-@SuppressWarnings("restriction")
 public abstract class BuildPathMarkerResolution implements IMarkerResolution2 {
 
 	private final String label;

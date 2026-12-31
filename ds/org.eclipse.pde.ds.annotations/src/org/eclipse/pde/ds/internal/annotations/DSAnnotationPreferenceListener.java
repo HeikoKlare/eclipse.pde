@@ -32,10 +32,14 @@ import org.eclipse.core.runtime.preferences.IEclipsePreferences.PreferenceChange
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.pde.internal.core.ClasspathContainerState;
 import org.eclipse.pde.internal.core.PluginModelManager;
-import org.eclipse.swt.widgets.Display;
-import org.eclipse.ui.PlatformUI;
 
 public class DSAnnotationPreferenceListener implements IPreferenceChangeListener {
+
+	/**
+	 * The family of the jobs that rebuild the projects after a change of the
+	 * workspace settings.
+	 */
+	public static final Object REBUILD_JOB_FAMILY = DSAnnotationPreferenceListener.class;
 
 	public DSAnnotationPreferenceListener() {
 		InstanceScope.INSTANCE.getNode(Activator.PLUGIN_ID).addPreferenceChangeListener(this);
@@ -85,14 +89,10 @@ public class DSAnnotationPreferenceListener implements IPreferenceChangeListener
 
 			@Override
 			public boolean belongsTo(Object family) {
-				return autoBuilding && ResourcesPlugin.FAMILY_AUTO_BUILD.equals(family);
+				return REBUILD_JOB_FAMILY.equals(family)
+						|| autoBuilding && ResourcesPlugin.FAMILY_AUTO_BUILD.equals(family);
 			}
 		};
-
-		Display display = Display.getCurrent();
-		if (display != null) {
-			PlatformUI.getWorkbench().getProgressService().showInDialog(display.getActiveShell(), job);
-		}
 
 		job.schedule();
 	}

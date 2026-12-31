@@ -21,6 +21,8 @@ public class DSAnnotationProblem extends CategorizedProblem {
 
 	public static final String CONSTRUCTOR_NOT_PUBLIC = "constructorNotPublic"; //$NON-NLS-1$
 
+	public static final String LIFECYCLE_METHOD_IS_CONSTRUCTOR = "lifecycleMethodIsConstructor"; //$NON-NLS-1$
+
 	private String kind;
 	
 	private final boolean error;

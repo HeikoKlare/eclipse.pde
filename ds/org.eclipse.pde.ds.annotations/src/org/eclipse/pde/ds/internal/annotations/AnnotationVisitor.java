@@ -2083,8 +2083,12 @@ public class AnnotationVisitor extends ASTVisitor {
 			return;
 		}
 		if (methodBinding.isConstructor()) {
-			problemReporter.reportProblem(annotation, methodName,
+			DSAnnotationProblem problem = problemReporter.reportProblem(annotation, methodName, -1, false, errorLevel,
 					Messages.AnnotationProcessor_invalidLifecycleMethod_noMethod);
+			// the quick fix for this kind offers an upgrade to 1.4
+			if (problem != null && !DSAnnotationVersion.V1_4.isEqualOrHigherThan(specVersion)) {
+				problem.setKind(DSAnnotationProblem.LIFECYCLE_METHOD_IS_CONSTRUCTOR);
+			}
 		}
 
 		if (Modifier.isStatic(methodBinding.getModifiers())) {

@@ -102,4 +102,14 @@ public class ErrorProjectTest extends CompilationParticipantTest {
 		assertEquals(1, markers.length);
 		assertEquals("Component that does not register services cannot be a service factory.", markers[0].getAttribute(IMarker.MESSAGE));
 	}
+
+	@Test
+	public void lifecycleMethodIsConstructorErrorHasKindForQuickFix() throws Exception {
+		IResource cu = getFixture("ActivateOnConstructorComponent");
+		IMarker[] markers = cu.findMarkers(DS_PROBLEM_MARKER, true, IResource.DEPTH_ZERO);
+		assertEquals(1, markers.length);
+		assertEquals("Only allowed for methods.", markers[0].getAttribute(IMarker.MESSAGE));
+		assertEquals("lifecycleMethodIsConstructor",
+				markers[0].getAttribute("org.eclipse.pde.ds.annotations.problemKind"));
+	}
 }

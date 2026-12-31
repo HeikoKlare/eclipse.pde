@@ -91,7 +91,7 @@ public class Activator extends AbstractUIPlugin {
 		log(Status.error(e.getMessage(), e));
 	}
 
-	void listenForClasspathPreferenceChanges(IJavaProject project) {
+	public void listenForClasspathPreferenceChanges(IJavaProject project) {
 		synchronized (projectPrefListeners) {
 			if (!projectPrefListeners.containsKey(project)) {
 				projectPrefListeners.put(project, new ProjectClasspathPreferenceChangeListener(project));
