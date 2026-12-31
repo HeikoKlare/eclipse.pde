@@ -15,31 +15,28 @@ package org.eclipse.pde.internal.ui.util;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
-import org.eclipse.core.runtime.Assert;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.pde.core.IBaseModel;
-import org.eclipse.pde.internal.core.ICoreConstants;
-import org.eclipse.pde.internal.core.project.PDEProject;
+import org.eclipse.pde.internal.core.text.PluginFileModification;
 
 /**
- * ModelModification class used my the PDEModelUtility
+ * ModelModification class used by the PDEModelUtility
  * Subclass me to create changes to your models.
+ * <p>
+ * Code that needs no UI uses {@link PluginFileModification} instead. This class
+ * is also used by projects outside PDE.
  */
 public abstract class ModelModification {
 
-	private IFile fModelFile;
-	private IFile fManifestFile;
-	private IFile fXMLFile;
-	private IFile fPropertiesFile;
-	private boolean fIsBundleModel;
+	private final PluginFileModification fModification;
 
 	/**
 	 * Create a single model modification - used for modifying single AbstractEditingModels
 	 * @param modelFile the basic underlying file for the model you wish to modify.
 	 */
 	public ModelModification(IFile modelFile) {
-		singleFileModification(modelFile);
+		fModification = new PluginFileModification(modelFile, this::modifyModel);
 	}
 
 	/**
@@ -52,7 +49,7 @@ public abstract class ModelModification {
 	 *            (optional - may be {@code null})
 	 */
 	public ModelModification(IFile bundleFile, IFile xmlFile) {
-		createFullBundleModification(bundleFile, xmlFile);
+		fModification = new PluginFileModification(bundleFile, xmlFile, this::modifyModel);
 	}
 
 	/**
@@ -62,54 +59,11 @@ public abstract class ModelModification {
 	 * this will be a PluginModel/FragmentModel modification.
 	 */
 	public ModelModification(IProject project) {
-		IFile xml = PDEProject.getPluginXml(project);
-		if (!xml.exists()) {
-			xml = PDEProject.getFragmentXml(project);
-		}
-		if (!xml.exists()) {
-			xml = null;
-		}
-		IFile manifest = PDEProject.getManifest(project);
-		if (!manifest.exists() && xml != null) {
-			singleFileModification(xml);
-		} else if (manifest.exists()) {
-			createFullBundleModification(manifest, xml);
-		}
+		fModification = new PluginFileModification(project, this::modifyModel);
 	}
 
-	private void singleFileModification(IFile file) {
-		assignFile(file);
-		if (fManifestFile != null) {
-			fModelFile = fManifestFile;
-		} else if (fXMLFile != null) {
-			fModelFile = fXMLFile;
-		} else if (fPropertiesFile != null) {
-			fModelFile = fPropertiesFile;
-		}
-		fIsBundleModel = file.getName().equals(ICoreConstants.MANIFEST_FILENAME);
-	}
-
-	private void createFullBundleModification(IFile bundleFile, IFile xmlFile) {
-		assignFile(bundleFile);
-		assignFile(xmlFile);
-
-		Assert.isNotNull(fManifestFile);
-		fModelFile = fManifestFile;
-		fIsBundleModel = true;
-	}
-
-	private void assignFile(IFile file) {
-		if (file == null) {
-			return;
-		}
-		String name = file.getName();
-		if (name.equals(ICoreConstants.MANIFEST_FILENAME)) {
-			fManifestFile = file;
-		} else if (name.equals(ICoreConstants.PLUGIN_FILENAME_DESCRIPTOR) || name.equals(ICoreConstants.FRAGMENT_FILENAME_DESCRIPTOR)) {
-			fXMLFile = file;
-		} else if (name.endsWith(PDEModelUtility.F_PROPERTIES)) {
-			fPropertiesFile = file;
-		}
+	PluginFileModification getPluginFileModification() {
+		return fModification;
 	}
 
 	/**
@@ -119,23 +73,23 @@ public abstract class ModelModification {
 	protected abstract void modifyModel(IBaseModel model, IProgressMonitor monitor) throws CoreException;
 
 	protected final IFile getFile() {
-		return fModelFile;
+		return fModification.getFile();
 	}
 
 	protected final IFile getManifestFile() {
-		return fManifestFile;
+		return fModification.getManifestFile();
 	}
 
 	protected final IFile getXMLFile() {
-		return fXMLFile;
+		return fModification.getXMLFile();
 	}
 
 	protected final IFile getPropertiesFile() {
-		return fPropertiesFile;
+		return fModification.getPropertiesFile();
 	}
 
 	protected final boolean isFullBundleModification() {
-		return fIsBundleModel;
+		return fModification.isFullBundleModification();
 	}
 
 	public boolean saveOpenEditor() {

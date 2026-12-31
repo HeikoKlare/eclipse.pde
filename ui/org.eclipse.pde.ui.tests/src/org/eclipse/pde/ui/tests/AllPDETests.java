@@ -30,6 +30,7 @@ import org.eclipse.pde.ui.tests.editor.ProductInfoSectionTest;
 import org.eclipse.pde.ui.tests.ee.ExportBundleTests;
 import org.eclipse.pde.ui.tests.imports.AllImportTests;
 import org.eclipse.pde.ui.tests.launcher.AllLauncherTests;
+import org.eclipse.pde.ui.tests.model.PluginFileModificationsTest;
 import org.eclipse.pde.ui.tests.model.bundle.AllBundleModelTests;
 import org.eclipse.pde.ui.tests.model.plugin.ExternalPluginModelBaseTest;
 import org.eclipse.pde.ui.tests.model.schema.ExtensionInspectorTest;
@@ -92,6 +93,7 @@ import org.junit.platform.suite.api.Suite;
 	ProductInfoSectionTest.class, //
 	PreferencesSectionTest.class, //
 	SearchablePluginsManagerTest.class, //
+	PluginFileModificationsTest.class, //
 })
 public class AllPDETests {
 

@@ -18,6 +18,7 @@ import java.net.URL;
 
 import org.eclipse.core.runtime.FileLocator;
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.pde.internal.core.util.PDETextHelper;
 import org.eclipse.pde.internal.ui.IPDEUIConstants;
 import org.eclipse.pde.internal.ui.PDEPlugin;
 import org.osgi.framework.Bundle;
@@ -173,13 +174,6 @@ public abstract class TextUtil {
 	}
 
 	public static String getDefaultLineDelimiter() {
-		String defaultLineDelimiter = Platform.getPreferencesService().getString(Platform.PI_RUNTIME,
-				Platform.PREF_LINE_SEPARATOR,
-				null,
-				null);
-		if (defaultLineDelimiter == null) {
-			defaultLineDelimiter = System.lineSeparator();
-		}
-		return defaultLineDelimiter;
+		return PDETextHelper.getDefaultLineDelimiter();
 	}
 }

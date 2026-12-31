@@ -17,37 +17,26 @@ import java.util.ArrayList;
 import java.util.Hashtable;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
-import org.eclipse.core.filebuffers.FileBuffers;
-import org.eclipse.core.filebuffers.ITextFileBuffer;
-import org.eclipse.core.filebuffers.ITextFileBufferManager;
-import org.eclipse.core.filebuffers.LocationKind;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.jface.text.BadLocationException;
 import org.eclipse.jface.text.IDocument;
 import org.eclipse.ltk.core.refactoring.TextFileChange;
 import org.eclipse.pde.core.IBaseModel;
 import org.eclipse.pde.core.plugin.IPluginModelBase;
 import org.eclipse.pde.core.plugin.ISharedExtensionsModel;
 import org.eclipse.pde.internal.core.ICoreConstants;
-import org.eclipse.pde.internal.core.bundle.BundleFragmentModel;
-import org.eclipse.pde.internal.core.bundle.BundlePluginModel;
 import org.eclipse.pde.internal.core.ibundle.IBundleModel;
 import org.eclipse.pde.internal.core.ibundle.IBundlePluginModelBase;
 import org.eclipse.pde.internal.core.text.AbstractEditingModel;
 import org.eclipse.pde.internal.core.text.IEditingModel;
-import org.eclipse.pde.internal.core.text.IModelTextChangeListener;
-import org.eclipse.pde.internal.core.text.build.BuildModel;
-import org.eclipse.pde.internal.core.text.build.PropertiesTextChangeListener;
-import org.eclipse.pde.internal.core.text.bundle.BundleModel;
-import org.eclipse.pde.internal.core.text.bundle.BundleTextChangeListener;
-import org.eclipse.pde.internal.core.text.plugin.FragmentModel;
-import org.eclipse.pde.internal.core.text.plugin.PluginModel;
-import org.eclipse.pde.internal.core.text.plugin.XMLTextChangeListener;
+import org.eclipse.pde.internal.core.text.PluginFileModification;
+import org.eclipse.pde.internal.core.text.PluginFileModifications;
+import org.eclipse.pde.internal.core.text.PluginFileModifications.FileEdit;
 import org.eclipse.pde.internal.ui.IPDEUIConstants;
 import org.eclipse.pde.internal.ui.PDEPlugin;
 import org.eclipse.pde.internal.ui.editor.PDEFormEditor;
@@ -61,10 +50,6 @@ import org.eclipse.pde.internal.ui.editor.schema.SchemaEditor;
 import org.eclipse.pde.internal.ui.editor.schema.SchemaInputContext;
 import org.eclipse.pde.internal.ui.editor.site.SiteEditor;
 import org.eclipse.swt.widgets.Display;
-import org.eclipse.text.edits.MalformedTreeException;
-import org.eclipse.text.edits.MultiTextEdit;
-import org.eclipse.text.edits.TextEdit;
-import org.eclipse.text.edits.TextEditGroup;
 import org.eclipse.ui.IEditorInput;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IEditorReference;
@@ -73,18 +58,11 @@ import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.forms.editor.IFormPage;
 import org.eclipse.ui.part.FileEditorInput;
-import org.osgi.framework.Constants;
 
 /**
  * Your one stop shop for preforming changes to your plug-in models.
  */
 public class PDEModelUtility {
-
-	public static final String F_PROPERTIES = ".properties"; //$NON-NLS-1$
-
-	// bundle / xml various Object[] indices
-	private static final int F_Bi = 0; // the manifest.mf-related object will always be 1st
-	private static final int F_Xi = 1; // the xml-related object will always be 2nd
 
 	private static Hashtable<IProject, ArrayList<PDEFormEditor>> fOpenPDEEditors = new Hashtable<>();
 
@@ -291,34 +269,39 @@ public class PDEModelUtility {
 	 * searched for / created and passed to ModelModification#modifyModel(IBaseModel).
 	 * (not a BundleModel - which can be retreived from the BundlePluginModel)
 	 */
-	public static void modifyModel(final ModelModification modification, final IProgressMonitor monitor) {
+	public static void modifyModel(final ModelModification modelModification, final IProgressMonitor monitor) {
+		PluginFileModification modification = modelModification.getPluginFileModification();
 		// ModelModification was not supplied with the right files
 		// TODO should we just fail silently?
-		IFile file = modification.getFile();
-		if (file == null) {
+		if (modification.getFile() == null) {
 			return;
 		}
+		if (!modifyInOpenEditor(modification, modelModification::saveOpenEditor, monitor)) {
+			PluginFileModifications.applyToFiles(modification, monitor);
+		}
+	}
 
+	static boolean modifyInOpenEditor(PluginFileModification modification, BooleanSupplier saveEditor,
+			IProgressMonitor monitor) {
 		PDEFormEditor editor = getOpenEditor(modification);
 		IBaseModel model = getModelFromEditor(editor, modification);
 
 		if (model != null) {
 			// open editor found, should have underlying text listeners -> apply modification
-			modifyEditorModel(modification, editor, model, monitor);
-		} else {
-			boolean needUIthread = isEditorOpenedOn(file);
-			if (needUIthread) {
-				// Code below requires UI thread to perform text edits on
-				// AbstractDocument if an open editor exists for the file
-				Display.getDefault().execute(() -> {
-					// Run asynchronously to avoid potential deadlocks between
-					// UI / non UI code while changing SynchronizableDocument
-					generateModelEdits(modification, monitor, true);
-				});
-			} else {
-				generateModelEdits(modification, monitor, true);
-			}
+			modifyEditorModel(modification, editor, model, saveEditor, monitor);
+			return true;
 		}
+		if (isEditorOpenedOn(modification.getFile())) {
+			// Code below requires UI thread to perform text edits on
+			// AbstractDocument if an open editor exists for the file
+			Display.getDefault().execute(() -> {
+				// Run asynchronously to avoid potential deadlocks between
+				// UI / non UI code while changing SynchronizableDocument
+				PluginFileModifications.applyToFiles(modification, monitor);
+			});
+			return true;
+		}
+		return false;
 	}
 
 	/**
@@ -346,7 +329,8 @@ public class PDEModelUtility {
 		return false;
 	}
 
-	public static TextFileChange[] changesForModelModication(final ModelModification modification, final IProgressMonitor monitor) {
+	public static TextFileChange[] changesForModelModication(final ModelModification modelModification, final IProgressMonitor monitor) {
+		PluginFileModification modification = modelModification.getPluginFileModification();
 		final PDEFormEditor editor = getOpenEditor(modification);
 		if (editor != null) {
 			Display.getDefault().syncExec(() -> {
@@ -355,101 +339,19 @@ public class PDEModelUtility {
 				}
 			});
 		}
-		return generateModelEdits(modification, monitor, false);
+		return PluginFileModifications.computeEdits(modification, monitor).stream().map(PDEModelUtility::createChange)
+				.toArray(TextFileChange[]::new);
 	}
 
-	private static TextFileChange[] generateModelEdits(final ModelModification modification, final IProgressMonitor monitor, boolean performEdits) {
-		ArrayList<TextFileChange> edits = new ArrayList<>();
-		// create own model, attach listeners and grab text edits
-		ITextFileBufferManager manager = FileBuffers.getTextFileBufferManager();
-		IFile[] files;
-		if (modification.isFullBundleModification()) {
-			files = new IFile[2];
-			files[F_Bi] = modification.getManifestFile();
-			files[F_Xi] = modification.getXMLFile();
-		} else {
-			files = new IFile[] {modification.getFile()};
-		}
-		// need to monitor number of successful buffer connections for disconnection purposes
-		// @see } finally { statement
-		int sc = 0;
-		try {
-			ITextFileBuffer[] buffers = new ITextFileBuffer[files.length];
-			IDocument[] documents = new IDocument[files.length];
-			for (int i = 0; i < files.length; i++) {
-				if (files[i] == null || !files[i].exists()) {
-					continue;
-				}
-				manager.connect(files[i].getFullPath(), LocationKind.NORMALIZE, monitor);
-				sc++;
-				buffers[i] = manager.getTextFileBuffer(files[i].getFullPath(), LocationKind.NORMALIZE);
-				if (performEdits && buffers[i].isDirty()) {
-					buffers[i].commit(monitor, true);
-				}
-				documents[i] = buffers[i].getDocument();
-			}
-
-			IBaseModel editModel;
-			if (modification.isFullBundleModification()) {
-				editModel = prepareBundlePluginModel(files, documents, !performEdits);
-			} else if (documents[0] == null) {
-				return new TextFileChange[0];
-			} else {
-				editModel = prepareAbstractEditingModel(files[0], documents[0], !performEdits);
-			}
-
-			modification.modifyModel(editModel, monitor);
-
-			IModelTextChangeListener[] listeners = gatherListeners(editModel);
-			for (int i = 0; i < listeners.length; i++) {
-				if (listeners[i] == null) {
-					continue;
-				}
-				TextEdit[] currentEdits = listeners[i].getTextOperations();
-				if (currentEdits.length > 0) {
-					MultiTextEdit multi = new MultiTextEdit();
-					multi.addChildren(currentEdits);
-					if (performEdits) {
-						multi.apply(documents[i]);
-						buffers[i].commit(monitor, true);
-					}
-					TextFileChange change = new TextFileChange(files[i].getName(), files[i]);
-					change.setEdit(multi);
-					// If the edits were performed right away (performEdits == true) then
-					// all the names are null and we don't need the granular detail anyway.
-					if (!performEdits) {
-						for (TextEdit edit : currentEdits) {
-							String name = listeners[i].getReadableName(edit);
-							if (name != null) {
-								change.addTextEditGroup(new TextEditGroup(name, edit));
-							}
-						}
-					}
-					// save the file after the change applied
-					change.setSaveMode(TextFileChange.FORCE_SAVE);
-					setChangeTextType(change, files[i]);
-					edits.add(change);
-				}
-			}
-		} catch (CoreException | MalformedTreeException | BadLocationException e) {
-			PDEPlugin.log(e);
-		} finally {
-			// don't want to over-disconnect in case we ran into an exception during connections
-			// dc <= sc stops this from happening
-			int dc = 0;
-			for (int i = 0; i < files.length && dc <= sc; i++) {
-				if (files[i] == null || !files[i].exists()) {
-					continue;
-				}
-				try {
-					manager.disconnect(files[i].getFullPath(), LocationKind.NORMALIZE, monitor);
-					dc++;
-				} catch (CoreException e) {
-					PDEPlugin.log(e);
-				}
-			}
-		}
-		return edits.toArray(new TextFileChange[edits.size()]);
+	private static TextFileChange createChange(FileEdit fileEdit) {
+		IFile file = fileEdit.file();
+		TextFileChange change = new TextFileChange(file.getName(), file);
+		change.setEdit(fileEdit.edit());
+		fileEdit.groups().forEach(change::addTextEditGroup);
+		// save the file after the change applied
+		change.setSaveMode(TextFileChange.FORCE_SAVE);
+		setChangeTextType(change, file);
+		return change;
 	}
 
 	public static void setChangeTextType(TextFileChange change, IFile file) {
@@ -466,10 +368,10 @@ public class PDEModelUtility {
 		change.setTextType(textType);
 	}
 
-	private static void modifyEditorModel(final ModelModification mod, final PDEFormEditor editor, final IBaseModel model, final IProgressMonitor monitor) {
+	private static void modifyEditorModel(final PluginFileModification mod, final PDEFormEditor editor, final IBaseModel model, final BooleanSupplier saveEditor, final IProgressMonitor monitor) {
 		getDisplay().syncExec(() -> {
 			try {
-				mod.modifyModel(model, monitor);
+				mod.applyTo(model, monitor);
 				IFile[] files = new IFile[] {mod.getManifestFile(), mod.getXMLFile(), mod.getPropertiesFile()};
 				for (IFile file : files) {
 					if (file == null) {
@@ -483,7 +385,7 @@ public class PDEModelUtility {
 						}
 					}
 				}
-				if (mod.saveOpenEditor()) {
+				if (saveEditor.getAsBoolean()) {
 					editor.doSave(monitor);
 				}
 			} catch (CoreException e) {
@@ -492,7 +394,7 @@ public class PDEModelUtility {
 		});
 	}
 
-	private static PDEFormEditor getOpenEditor(ModelModification modification) {
+	private static PDEFormEditor getOpenEditor(PluginFileModification modification) {
 		IProject project = modification.getFile().getProject();
 		String name = modification.getFile().getName();
 		if (name.equals(ICoreConstants.PLUGIN_FILENAME_DESCRIPTOR) || name.equals(ICoreConstants.FRAGMENT_FILENAME_DESCRIPTOR) || name.equals(ICoreConstants.MANIFEST_FILENAME)) {
@@ -507,7 +409,7 @@ public class PDEModelUtility {
 		return null;
 	}
 
-	private static IBaseModel getModelFromEditor(PDEFormEditor openEditor, ModelModification modification) {
+	private static IBaseModel getModelFromEditor(PDEFormEditor openEditor, PluginFileModification modification) {
 		if (openEditor == null) {
 			return null;
 		}
@@ -535,90 +437,6 @@ public class PDEModelUtility {
 		}
 		if (model instanceof AbstractEditingModel) {
 			return model;
-		}
-		return null;
-	}
-
-	private static IModelTextChangeListener createListener(String filename, IDocument doc, boolean generateEditNames) {
-		if (filename.equals(ICoreConstants.PLUGIN_FILENAME_DESCRIPTOR) || filename.equals(ICoreConstants.FRAGMENT_FILENAME_DESCRIPTOR)) {
-			return new XMLTextChangeListener(doc, generateEditNames);
-		} else if (filename.equals(ICoreConstants.MANIFEST_FILENAME)) {
-			return new BundleTextChangeListener(doc, generateEditNames);
-		} else if (filename.endsWith(F_PROPERTIES)) {
-			return new PropertiesTextChangeListener(doc, generateEditNames);
-		}
-		return null;
-	}
-
-	private static AbstractEditingModel prepareAbstractEditingModel(IFile file, IDocument doc, boolean generateEditNames) {
-		AbstractEditingModel model;
-		String filename = file.getName();
-		if (filename.equals(ICoreConstants.MANIFEST_FILENAME)) {
-			model = new BundleModel(doc, true);
-		} else if (filename.equals(ICoreConstants.FRAGMENT_FILENAME_DESCRIPTOR)) {
-			model = new FragmentModel(doc, true);
-		} else if (filename.equals(ICoreConstants.PLUGIN_FILENAME_DESCRIPTOR)) {
-			model = new PluginModel(doc, true);
-		} else if (filename.endsWith(F_PROPERTIES)) {
-			model = new BuildModel(doc, true);
-		} else {
-			return null;
-		}
-		model.setUnderlyingResource(file);
-		try {
-			model.load();
-			IModelTextChangeListener listener = createListener(filename, doc, generateEditNames);
-			model.addModelChangedListener(listener);
-		} catch (CoreException e) {
-			PDEPlugin.log(e);
-		}
-		return model;
-	}
-
-	/**
-	 * @return the {@link IBaseModel} for the new model
-	 */
-	private static IBaseModel prepareBundlePluginModel(IFile[] files, IDocument[] docs, boolean generateEditNames) {
-		AbstractEditingModel[] models = new AbstractEditingModel[docs.length];
-
-		boolean isFragment = false;
-		models[F_Bi] = prepareAbstractEditingModel(files[F_Bi], docs[F_Bi], generateEditNames);
-		if (models[F_Bi] instanceof IBundleModel) {
-			isFragment = ((IBundleModel) models[F_Bi]).getBundle().getHeader(Constants.FRAGMENT_HOST) != null;
-		}
-
-		IBundlePluginModelBase pluginModel;
-		if (isFragment) {
-			pluginModel = new BundleFragmentModel();
-		} else {
-			pluginModel = new BundlePluginModel();
-		}
-
-		pluginModel.setBundleModel((IBundleModel) models[F_Bi]);
-		if (files.length > F_Xi && files[F_Xi] != null) {
-			models[F_Xi] = prepareAbstractEditingModel(files[F_Xi], docs[F_Xi], generateEditNames);
-			pluginModel.setExtensionsModel((ISharedExtensionsModel) models[F_Xi]);
-		}
-		return pluginModel;
-	}
-
-	private static IModelTextChangeListener[] gatherListeners(IBaseModel editModel) {
-		IModelTextChangeListener[] listeners = new IModelTextChangeListener[0];
-		if (editModel instanceof AbstractEditingModel) {
-			listeners = new IModelTextChangeListener[] {((AbstractEditingModel) editModel).getLastTextChangeListener()};
-		}
-		if (editModel instanceof IBundlePluginModelBase modelBase) {
-			listeners = new IModelTextChangeListener[2];
-			listeners[F_Bi] = gatherListener(modelBase.getBundleModel());
-			listeners[F_Xi] = gatherListener(modelBase.getExtensionsModel());
-			return listeners;
-		}
-		return listeners;
-	}
-
-	private static IModelTextChangeListener gatherListener(IBaseModel model) {
-		if (model instanceof AbstractEditingModel) {
-			return ((AbstractEditingModel) model).getLastTextChangeListener();
 		}
 		return null;
 	}

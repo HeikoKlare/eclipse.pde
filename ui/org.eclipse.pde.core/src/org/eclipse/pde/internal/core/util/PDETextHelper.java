@@ -16,6 +16,8 @@ package org.eclipse.pde.internal.core.util;
 import java.util.Map;
 import java.util.Set;
 
+import org.eclipse.core.runtime.Platform;
+
 public class PDETextHelper {
 
 	public static final String F_DOTS = "..."; //$NON-NLS-1$
@@ -35,6 +37,14 @@ public class PDETextHelper {
 		}
 		// dotsLength < limit < trimmedLength
 		return trimmed.substring(0, limitWithDots) + F_DOTS;
+	}
+
+	/**
+	 * Returns the line delimiter for new files in the workspace.
+	 */
+	public static String getDefaultLineDelimiter() {
+		return Platform.getPreferencesService().getString(Platform.PI_RUNTIME, Platform.PREF_LINE_SEPARATOR,
+				System.lineSeparator(), null);
 	}
 
 	public static boolean isDefined(String text) {
