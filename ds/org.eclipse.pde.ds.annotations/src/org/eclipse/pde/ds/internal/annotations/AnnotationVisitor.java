@@ -97,6 +97,7 @@ import org.eclipse.pde.internal.core.text.IDocumentElementNode;
 import org.eclipse.pde.internal.core.text.IDocumentObject;
 import org.eclipse.pde.internal.core.text.IDocumentTextNode;
 import org.eclipse.pde.internal.core.text.IModelTextChangeListener;
+import org.eclipse.pde.internal.core.util.PDETextHelper;
 import org.eclipse.pde.internal.ds.core.IDSBundleProperties;
 import org.eclipse.pde.internal.ds.core.IDSComponent;
 import org.eclipse.pde.internal.ds.core.IDSConstants;
@@ -111,7 +112,6 @@ import org.eclipse.pde.internal.ds.core.IDSReference;
 import org.eclipse.pde.internal.ds.core.IDSService;
 import org.eclipse.pde.internal.ds.core.IDSSingleProperty;
 import org.eclipse.pde.internal.ds.core.text.DSModel;
-import org.eclipse.pde.internal.ui.util.TextUtil;
 import org.eclipse.text.edits.MalformedTreeException;
 import org.eclipse.text.edits.MultiTextEdit;
 import org.eclipse.text.edits.ReplaceEdit;
@@ -1407,7 +1407,7 @@ public class AnnotationVisitor extends ASTVisitor {
 						return String.valueOf(name.resolveConstantExpressionValue());
 					}
 					return arrayExpression.toString();
-				}).collect(Collectors.joining(TextUtil.getDefaultLineDelimiter()));
+				}).collect(Collectors.joining(PDETextHelper.getDefaultLineDelimiter()));
 				if (expressions.size() == 1) {
 					property.setPropertyValue(body);
 				} else {
@@ -1507,7 +1507,7 @@ public class AnnotationVisitor extends ASTVisitor {
 					}
 
 					if (propertyValue != null) {
-						property.setPropertyElemBody(content + TextUtil.getDefaultLineDelimiter() + pair[1]);
+						property.setPropertyElemBody(content + PDETextHelper.getDefaultLineDelimiter() + pair[1]);
 					}
 				}
 			}
@@ -1828,7 +1828,7 @@ public class AnnotationVisitor extends ASTVisitor {
 				}
 
 				if (buf.length() > 0) {
-					buf.append(TextUtil.getDefaultLineDelimiter());
+					buf.append(PDETextHelper.getDefaultLineDelimiter());
 				}
 
 				buf.append(trimmed);
@@ -1930,7 +1930,7 @@ public class AnnotationVisitor extends ASTVisitor {
 						}
 
 						if (body.length() > 0) {
-							body.append(TextUtil.getDefaultLineDelimiter());
+							body.append(PDETextHelper.getDefaultLineDelimiter());
 						}
 
 						body.append(itemValue);

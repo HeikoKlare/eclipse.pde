@@ -41,7 +41,6 @@ import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ProjectScope;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
-import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.MultiStatus;
 import org.eclipse.core.runtime.Platform;
@@ -65,7 +64,6 @@ import org.eclipse.jdt.core.compiler.BuildContext;
 import org.eclipse.jdt.core.compiler.CompilationParticipant;
 import org.eclipse.jdt.core.dom.AST;
 import org.eclipse.jdt.core.dom.ASTParser;
-import org.eclipse.pde.core.IBaseModel;
 import org.eclipse.pde.core.build.IBuildEntry;
 import org.eclipse.pde.core.build.IBuildModel;
 import org.eclipse.pde.core.build.IBuildModelFactory;
@@ -74,9 +72,9 @@ import org.eclipse.pde.internal.core.ibundle.IBundleModel;
 import org.eclipse.pde.internal.core.ibundle.IBundlePluginModelBase;
 import org.eclipse.pde.internal.core.natures.PluginProject;
 import org.eclipse.pde.internal.core.project.PDEProject;
-import org.eclipse.pde.internal.ui.util.ModelModification;
-import org.eclipse.pde.internal.ui.util.PDEModelUtility;
-import org.eclipse.pde.internal.ui.util.TextUtil;
+import org.eclipse.pde.internal.core.text.PluginFileModification;
+import org.eclipse.pde.internal.core.text.PluginFileModifications;
+import org.eclipse.pde.internal.core.util.PDETextHelper;
 import org.osgi.framework.Filter;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.InvalidSyntaxException;
@@ -453,24 +451,18 @@ public class DSAnnotationCompilationParticipant extends CompilationParticipant {
 	}
 
 	private void updateProject(IProject project, final Collection<String> retained, final Collection<String> abandoned) {
-		PDEModelUtility.modifyModel(new ModelModification(project) {
-			@Override
-			protected void modifyModel(IBaseModel model, IProgressMonitor monitor) throws CoreException {
-				if (model instanceof IBundlePluginModelBase) {
-					updateManifest((IBundlePluginModelBase) model, retained, abandoned, project);
-				}
+		PluginFileModifications.apply(new PluginFileModification(project, (model, monitor) -> {
+			if (model instanceof IBundlePluginModelBase bundleModel) {
+				updateManifest(bundleModel, retained, abandoned, project);
 			}
-		}, null);
+		}), null);
 
 		// note: we can't combine both manifest and build.properties into a single edit
-		PDEModelUtility.modifyModel(new ModelModification(PDEProject.getBuildProperties(project)) {
-			@Override
-			protected void modifyModel(IBaseModel model, IProgressMonitor monitor) throws CoreException {
-				if (model instanceof IBuildModel) {
-					updateBuildProperties((IBuildModel) model, retained, abandoned);
-				}
+		PluginFileModifications.apply(new PluginFileModification(PDEProject.getBuildProperties(project), (model, monitor) -> {
+			if (model instanceof IBuildModel buildModel) {
+				updateBuildProperties(buildModel, retained, abandoned);
 			}
-		}, null);
+		}), null);
 	}
 
 	private void updateManifest(IBundlePluginModelBase model, Collection<String> retained, Collection<String> abandoned, IProject project) {
@@ -496,7 +488,7 @@ public class DSAnnotationCompilationParticipant extends CompilationParticipant {
 		}
 
 		String value = entries.stream().map(IPath::toString).sorted()
-				.collect(Collectors.joining("," + TextUtil.getDefaultLineDelimiter() + " "));//$NON-NLS-1$ //$NON-NLS-2$
+				.collect(Collectors.joining("," + PDETextHelper.getDefaultLineDelimiter() + " "));//$NON-NLS-1$ //$NON-NLS-2$
 		if (debug.isDebugging()) {
 			debug.trace(String.format("Setting manifest header in %s to %s: %s", model.getUnderlyingResource().getFullPath(), DS_MANIFEST_KEY, value)); //$NON-NLS-1$
 		}

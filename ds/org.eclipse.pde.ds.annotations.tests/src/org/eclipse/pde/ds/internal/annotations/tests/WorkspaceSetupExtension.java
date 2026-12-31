@@ -39,7 +39,8 @@ public class WorkspaceSetupExtension implements BeforeAllCallback, AfterAllCallb
 	private static final Map<String, String> PROJECTS = Map.of( //
 			"ds.annotations.test0", "projects/test0/", //
 			"ds.annotations.test1", "projects/test1/", //
-			"ds.annotations.test2", "projects/test2/");
+			"ds.annotations.test2", "projects/test2/", //
+			"ds.annotations.test3", "projects/test3/");
 
 	private static boolean initialized = false;
 
